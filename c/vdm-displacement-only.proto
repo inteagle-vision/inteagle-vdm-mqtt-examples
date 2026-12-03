@@ -1,0 +1,20 @@
+syntax = "proto3";
+package inteagle.vdm.mqtt.v1;
+message TargetDisplacementSeries {
+  string target_id = 1;
+  reserved 2, 5 to 8;
+  repeated float dx = 3 [packed = true];
+  repeated float dy = 4 [packed = true];
+  repeated float dz = 9 [packed = true];
+}
+message DisplacementTelemetry {
+  uint32 sample_frequency_hz = 1;
+  repeated TargetDisplacementSeries targets = 2;
+  reserved 3;
+  uint64 first_sample_timestamp_ms = 4;
+}
+message Telemetry {
+  uint32 schema_version = 1;
+  optional DisplacementTelemetry displacement = 10;
+  reserved 11, 12;
+}
