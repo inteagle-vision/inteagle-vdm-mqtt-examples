@@ -4,17 +4,9 @@
 
 > 协议子集见 [vdm-displacement-only.proto](vdm-displacement-only.proto)（与完整 Schema [inteagle_vdm_mqtt_v1.proto](../proto/inteagle_vdm_mqtt_v1.proto) 位移字段编号一致）。其他语言见[仓库首页](../README.md)，公共协议见 [docs/protocol.md](../docs/protocol.md)。
 
-## 1. 编译
+## 1. 运行并接收位移
 
-仓库不提交二进制，在 `c/` 目录执行构建：
-
-```bash
-cd c
-./build-linux.sh           # Linux x86_64 -> bin/vdm-receiver-linux
-# ./build-windows-docker.sh # Windows x64（需 Docker）-> bin/vdm-receiver.exe
-```
-
-## 2. 运行并接收位移
+`c/bin/` 目录已内置 Linux x86_64（`vdm-receiver-linux`）和 Windows x64（`vdm-receiver.exe`）预编译程序，可直接运行。
 
 > 前提：设备已开启测量并上报 **Protobuf**，账号有 `vdm/{DEVICE_ID}/telemetry` 订阅权限。
 
@@ -33,7 +25,8 @@ export MQTT_PASSWORD='YOUR_PASSWORD'
 启动接收（连接上位机本机 NanoMQ 时 `HOST` 填 `127.0.0.1`，按 `Ctrl+C` 停止）：
 
 ```bash
-# Linux（连本机 NanoMQ 示例）
+cd c
+# Linux
 ./bin/vdm-receiver-linux 127.0.0.1 1883 YOUR_DEVICE_ID vdm_displacement.db --arrays
 
 # Windows PowerShell
@@ -46,6 +39,16 @@ export MQTT_PASSWORD='YOUR_PASSWORD'
 Subscribed vdm/YOUR_DEVICE_ID/telemetry
 saved=240 targets=4 hz=60 first_ms=1700000000000 PB=1982 bytes
 ARRAY first_ms=1700000000000 hz=60 device=YOUR_DEVICE_ID target=1 dx_mm=[0.123, 0.125, ...] dy_mm=[-0.456, ...] dz_mm=[]
+```
+
+## 2. 从源码重新编译（可选）
+
+修改 [main.c](main.c) 后，在 `c/` 目录重新构建：
+
+```bash
+cd c
+./build-linux.sh           # Linux x86_64 -> bin/vdm-receiver-linux
+# ./build-windows-docker.sh # Windows x64（需 Docker）-> bin/vdm-receiver.exe
 ```
 
 ## 参数速查

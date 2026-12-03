@@ -21,6 +21,8 @@ python/inteagle_vdm_mqtt_v1_pb2.py
 node_modules/
 target/
 bin/
+!c/bin/
+!c/bin/*
 go/generated/
 .DS_Store
 
