@@ -1,0 +1,10 @@
+title = "inteagle-vdm-mqtt-examples gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore upstream SQLite amalgamation C source false positives (sqlite3_api / iKey)"
+paths = [
+  '''^c/vendor/sqlite3\.[ch]$''',
+]
