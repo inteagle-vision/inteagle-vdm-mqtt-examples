@@ -1,6 +1,6 @@
 # Go 接入
 
-要求 Go 1.24+ 和 protoc。推荐 **Protobuf**，JSON 为兼容选项。本页独立说明本语言的安装与运行。
+要求 Go 1.24+ 和 `protoc`。默认推荐 **Protobuf**（JSON 仅作兼容）。
 
 ## 接收位移
 
@@ -27,5 +27,3 @@ go run ./cmd/receive-data
 - 查询属性：在同一目录运行 `go run ./cmd/receive-data --query-attributes`。
 - [告警配置、抓拍与确认](docs/alarms.md)。
 - [公共 Topic 与协议](../docs/protocol.md)、[Docker 联调](../docs/docker.md)。
-
-本轮 Java Starter 的自动生成流程不改变本语言的构建步骤，首次运行请完成上方准备命令。

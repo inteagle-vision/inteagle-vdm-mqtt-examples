@@ -30,7 +30,7 @@ export VDM_PAYLOAD_FORMAT=protobuf # JSON 使用 json
 ./run_demo.sh "$VDM_PAYLOAD_FORMAT"
 ```
 
-接收端账号须有设备 Topic 的订阅权限，以及 RPC 请求 Topic 的发布权限。脚本在后台启动接收程序，连接上述 Broker。查看日志：
+接收端账号需有对应设备 Topic 的订阅权限（调用 RPC 时再增加 `rpc/req` 发布权限）。脚本在后台启动接收程序，查看日志：
 
 ```bash
 docker compose logs -f python-data go-data java-data javascript-data
@@ -40,8 +40,8 @@ docker compose logs -f python-data go-data java-data javascript-data
 
 | 格式 | 可读输出中的位移字段 |
 | --- | --- |
-| Protobuf | `displacement.targets[].dx`、`dy` |
-| JSON | `disp.d[标靶ID].dx`、`dy` |
+| Protobuf | `displacement.targets[].dx`、`dy`、`dz` |
+| JSON | `disp.d[标靶ID].dx`、`dy`、`dz` |
 
 <a id="nanomq-local"></a>
 
