@@ -88,3 +88,13 @@ echo 'schema_version: 1 displacement { targets { target_id: "T1" dx: 0.25 dy: -0
   protoc -I proto --encode=inteagle.vdm.mqtt.v1.Telemetry inteagle_vdm_mqtt_v1.proto |
   mosquitto_pub -h 127.0.0.1 -p 1883 -t vdm/DEMO001/telemetry -s
 ```
+
+## 设置位移测量采样频率
+
+沿用接收示例的环境变量。账号需要发布 `vdm/{deviceId}/rpc/req` 和订阅 `vdm/{deviceId}/rpc/resp` 的权限。设备在线时，以下命令将采样频率设为 10 Hz，收到设备的成功回执后打印确认并退出。
+
+```powershell
+.\VdmReceiver.exe --set-sample-frequency 10
+```
+
+从源码运行可用 `dotnet run --project csharp -- --set-sample-frequency 10`。类库入口为 `await VdmSettings.SetSampleFrequencyAsync(connection, 10, cancellationToken);`。有效范围为整数 1–60 Hz。参数控制每秒采样数，每包 MQTT 位移报文可以包含多个样本。未指定设置命令时，程序仅订阅上报。

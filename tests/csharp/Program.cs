@@ -18,6 +18,29 @@ using var broker = factory.CreateMqttServer(options);
 await broker.StartAsync();
 try
 {
+    var requestedHz = 10;
+    broker.InterceptingPublishAsync += async e =>
+    {
+        if (e.ApplicationMessage.Topic != "vdm/SMOKE/rpc/req") return;
+        var packet = e.ApplicationMessage.PayloadSegment;
+        byte[] response;
+        if (packet[0] == '{')
+        {
+            using var doc = JsonDocument.Parse(packet.AsMemory());
+            var request = doc.RootElement;
+            var ok = request.GetProperty("method").GetString() == "setAttr" &&
+                request.GetProperty("params").GetProperty("sampleFreq").GetInt32() == requestedHz;
+            response = JsonSerializer.SerializeToUtf8Bytes(new { reqId = request.GetProperty("reqId").GetInt32(), code = ok ? 0 : 3 });
+        }
+        else
+        {
+            var request = RpcRequest.Parser.ParseFrom(packet.AsSpan());
+            var ok = request.SchemaVersion == 1 && request.SetAttr?.SampleFrequencyHz == requestedHz;
+            response = new RpcResponse { SchemaVersion = 1, ReqId = request.ReqId, Code = ok ? 0 : 3, SetAttr = new Empty() }.ToByteArray();
+        }
+        var message = new MqttApplicationMessageBuilder().WithTopic("vdm/SMOKE/rpc/resp").WithPayload(response).Build();
+        await broker.InjectApplicationMessage(new InjectedMqttApplicationMessage(message));
+    };
     foreach (var format in new[] { "protobuf", "json" })
     {
         var start = new ProcessStartInfo(args.Length == 1 ? args[0] : "dotnet") { RedirectStandardOutput = true, UseShellExecute = false };
@@ -26,6 +49,18 @@ try
         start.Environment["MQTT_PORT"] = port.ToString();
         start.Environment["VDM_DEVICE_ID"] = "SMOKE";
         start.Environment["VDM_PAYLOAD_FORMAT"] = format;
+        var settings = new ProcessStartInfo(start.FileName) { RedirectStandardOutput = true, UseShellExecute = false };
+        foreach (var arg in start.ArgumentList) settings.ArgumentList.Add(arg);
+        foreach (var (key, value) in start.Environment) settings.Environment[key] = value;
+        settings.ArgumentList.Add("--set-sample-frequency");
+        settings.ArgumentList.Add(requestedHz.ToString());
+        using (var setter = Process.Start(settings) ?? throw new InvalidOperationException("Setter failed to start"))
+        {
+            await setter.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(45));
+            var output = await setter.StandardOutput.ReadToEndAsync();
+            if (setter.ExitCode != 0 || !output.Contains("10 Hz")) throw new InvalidDataException(output);
+            Console.WriteLine($"PASS {format} setAttr sampleFreq=10");
+        }
         using var receiver = Process.Start(start) ?? throw new InvalidOperationException("Receiver failed to start");
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         try

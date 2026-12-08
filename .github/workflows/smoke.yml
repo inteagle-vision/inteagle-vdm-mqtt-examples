@@ -57,9 +57,14 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Publish receiver and MQTT smoke test
         run: dotnet publish tests/csharp -c Release -o "$env:RUNNER_TEMP/win-smoke"
-      - name: Receive Protobuf and JSON in Windows Nano Server
-        run: |
-          docker run --rm --mount "type=bind,source=$env:RUNNER_TEMP\win-smoke,target=C:\app,readonly" mcr.microsoft.com/dotnet/runtime:10.0-nanoserver-ltsc2022 dotnet C:\app\ReceiverSmoke.dll
+      - name: Publish standalone executable
+        run: dotnet publish csharp -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o "$env:RUNNER_TEMP/win-smoke/single"
+      - name: Run the published EXE in Nano Server
+        run: docker run --rm --mount "type=bind,source=$env:RUNNER_TEMP\win-smoke,target=C:\app,readonly" mcr.microsoft.com/dotnet/runtime:10.0-nanoserver-ltsc2022 dotnet C:\app\ReceiverSmoke.dll C:\app\single\VdmReceiver.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VdmReceiver-win-x64
+          path: ${{ runner.temp }}/win-smoke/single/VdmReceiver.exe
 
   java-starter:
     runs-on: ubuntu-latest
