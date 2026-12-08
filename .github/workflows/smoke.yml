@@ -38,6 +38,29 @@ jobs:
       - name: Verify Protobuf and JSON examples
         run: ./tests/run_smoke.sh all
 
+  csharp-receiver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build csharp --configuration Release
+
+  csharp-windows-container:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish receiver and MQTT smoke test
+        run: dotnet publish tests/csharp -c Release -o "$env:RUNNER_TEMP/win-smoke"
+      - name: Receive Protobuf and JSON in Windows Nano Server
+        run: |
+          docker run --rm --mount "type=bind,source=$env:RUNNER_TEMP\win-smoke,target=C:\app,readonly" mcr.microsoft.com/dotnet/runtime:10.0-nanoserver-ltsc2022 dotnet C:\app\ReceiverSmoke.dll
+
   java-starter:
     runs-on: ubuntu-latest
     timeout-minutes: 20
