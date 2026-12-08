@@ -1,6 +1,8 @@
 # C# 接收 VDM 设备上报
 
-安装 .NET 10 SDK，在仓库根目录运行以下命令。接收端与设备连接同一个 MQTT Broker，账号需要所选 Topic 的订阅权限。首次构建会从 NuGet 还原依赖，并从仓库的 [Protobuf 协议](../proto/inteagle_vdm_mqtt_v1.proto) 生成 C# 消息类。
+Windows x64 用户可直接下载 [VdmReceiver.exe](prebuilt/win-x64/VdmReceiver.exe?raw=true)，文件内置 .NET 运行时。在 PowerShell 中进入下载目录，设置下面的连接参数后运行 `.\VdmReceiver.exe` 即可在控制台查看位移。要设置测量采样频率，运行 `.\VdmReceiver.exe --set-sample-frequency 10`。两种用法均默认使用 Protobuf。
+
+从源码构建需安装 .NET 10 SDK，在仓库根目录运行以下命令。接收端与设备连接同一个 MQTT Broker，账号需要所选 Topic 的订阅权限。首次构建会从 NuGet 还原依赖，并从仓库的 [Protobuf 协议](../proto/inteagle_vdm_mqtt_v1.proto) 生成 C# 消息类。
 
 ## 在自己的项目中使用类库
 
