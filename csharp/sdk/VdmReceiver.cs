@@ -11,16 +11,27 @@ public sealed record VdmConnection(string Host, string DeviceId, int Port = 1883
 {
     internal MqttClientOptions BuildOptions()
     {
-        if (string.IsNullOrWhiteSpace(Host) || !VdmReceiver.ValidDevice(DeviceId) ||
-            Port is < 1 or > 65535 || !Enum.IsDefined(Format))
+        if (!VdmReceiver.ValidDevice(DeviceId) || !Enum.IsDefined(Format))
             throw new ArgumentException("请检查 MQTT_HOST、VDM_DEVICE_ID、MQTT_PORT 和 VDM_PAYLOAD_FORMAT。");
+        return new VdmBroker(Host, Port, Username, Password).BuildOptions();
+    }
+
+    public override string ToString() => $"{Host}:{Port}/vdm/{DeviceId} ({Format})";
+}
+
+public sealed record VdmBroker(string Host, int Port = 1883, string? Username = null, string? Password = null)
+{
+    internal MqttClientOptions BuildOptions()
+    {
+        if (string.IsNullOrWhiteSpace(Host) || Port is < 1 or > 65535)
+            throw new ArgumentException("请检查 MQTT_HOST 和 MQTT_PORT。");
         var options = new MqttClientOptionsBuilder().WithTcpServer(Host, Port);
         if (!string.IsNullOrEmpty(Username))
             options.WithCredentials(Username, Password);
         return options.Build();
     }
 
-    public override string ToString() => $"{Host}:{Port}/vdm/{DeviceId} ({Format})";
+    public override string ToString() => $"{Host}:{Port}";
 }
 
 public static class VdmReceiver
@@ -30,7 +41,7 @@ public static class VdmReceiver
 
     internal static bool ValidSuffix(string suffix) => suffix is "telemetry" or "attributes" or "event" or "3A";
 
-    public static async Task RunAsync(VdmConnection connection, Func<VdmReport, Task> onReport,
+    public static Task RunAsync(VdmConnection connection, Func<VdmReport, Task> onReport,
         CancellationToken cancellationToken = default, IEnumerable<string>? suffixes = null,
         Action<string, Exception>? onDecodeError = null, Action<IReadOnlyList<string>>? onReady = null)
     {
@@ -42,6 +53,35 @@ public static class VdmReceiver
             throw new ArgumentException("可订阅的 Topic 后缀为 telemetry、attributes、event、3A。", nameof(suffixes));
         var topics = selected.Select(s => $"vdm/{connection.DeviceId}/{s}").ToArray();
 
+        return ReceiveAsync(options, topics, (topic, bytes) => VdmReport.Decode(topic, bytes, connection.Format),
+            onReport, cancellationToken, onDecodeError, onReady);
+    }
+
+    public static Task RunDisplacementsAsync(VdmBroker broker, Func<string, VdmPayloadFormat?> resolveFormat,
+        Func<VdmDisplacement, Task> onDisplacement, CancellationToken cancellationToken = default,
+        IEnumerable<string>? deviceIds = null, Action<string, Exception>? onDecodeError = null,
+        Action<IReadOnlyList<string>>? onReady = null)
+    {
+        ArgumentNullException.ThrowIfNull(broker);
+        ArgumentNullException.ThrowIfNull(resolveFormat);
+        ArgumentNullException.ThrowIfNull(onDisplacement);
+        string[] topics = ["vdm/+/telemetry"];
+        if (deviceIds != null)
+        {
+            var ids = deviceIds.Distinct(StringComparer.Ordinal).ToArray();
+            if (ids.Length == 0 || ids.Any(id => !ValidDevice(id)))
+                throw new ArgumentException("请提供有效的设备 ID 列表", nameof(deviceIds));
+            topics = ids.Select(id => $"vdm/{id}/telemetry").ToArray();
+        }
+        return ReceiveAsync(broker.BuildOptions(), topics,
+            (topic, bytes) => VdmDisplacement.Decode(topic, bytes, resolveFormat),
+            onDisplacement, cancellationToken, onDecodeError, onReady);
+    }
+
+    private static async Task ReceiveAsync<T>(MqttClientOptions options, string[] topics,
+        Func<string, ReadOnlyMemory<byte>, T?> decode, Func<T, Task> onReport, CancellationToken cancellationToken,
+        Action<string, Exception>? onDecodeError, Action<IReadOnlyList<string>>? onReady) where T : class
+    {
         var factory = new MqttFactory();
         using var client = factory.CreateMqttClient();
         var subscriptions = factory.CreateSubscribeOptionsBuilder();
@@ -55,17 +95,17 @@ public static class VdmReceiver
             var packet = e.ApplicationMessage;
             try
             {
-                VdmReport report;
+                T? report;
                 try
                 {
-                    report = VdmReport.Decode(packet.Topic, packet.PayloadSegment.AsMemory(), connection.Format);
+                    report = decode(packet.Topic, packet.PayloadSegment.AsMemory());
                 }
                 catch (Exception ex) when (ex is JsonException or InvalidProtocolBufferException or InvalidDataException)
                 {
                     onDecodeError?.Invoke(packet.Topic, ex);
                     return;
                 }
-                await onReport(report).ConfigureAwait(false);
+                if (report != null) await onReport(report).ConfigureAwait(false);
             }
             catch (Exception ex)
             {

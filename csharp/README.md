@@ -65,6 +65,50 @@ catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
 
 要通过内部 NuGet 源分发，在仓库根目录执行 `dotnet pack csharp/sdk -c Release -o ./packages`。生成的包包含协议消息类；使用方安装包后即可引用上面的命名空间。
 
+### 一条 MQTT 连接接收多台设备的位移
+
+服务连接一次 Broker，就能同时接收 JSON 和 Protobuf 设备的遥测。下面的代码可放进 .NET 服务的异步方法中，`stoppingToken` 使用服务的取消令牌。将示例设备 ID 替换为现场值。
+
+```csharp
+using Inteagle.Vdm.Mqtt;
+
+var formats = new Dictionary<string, VdmPayloadFormat>
+{
+    ["DEVICE_A"] = VdmPayloadFormat.Json,
+    ["DEVICE_B"] = VdmPayloadFormat.Protobuf
+};
+VdmPayloadFormat? ResolveFormat(string id) =>
+    formats.TryGetValue(id, out var format) ? format : null;
+
+var broker = new VdmBroker("YOUR_BROKER_HOST", 1883,
+    Environment.GetEnvironmentVariable("MQTT_USERNAME"),
+    Environment.GetEnvironmentVariable("MQTT_PASSWORD"));
+
+await VdmReceiver.RunDisplacementsAsync(broker, ResolveFormat, batch =>
+{
+    foreach (var target in batch.Targets)
+        Console.WriteLine($"{batch.DeviceId}/{target.TargetId} {batch.SampleFrequencyHz} Hz " +
+            $"dx=[{string.Join(", ", target.Dx)}] dy=[{string.Join(", ", target.Dy)}] dz=[{string.Join(", ", target.Dz)}]");
+    return Task.CompletedTask;
+}, stoppingToken, deviceIds: formats.Keys,
+   onDecodeError: (topic, error) => Console.Error.WriteLine($"{topic} {error.Message}"));
+```
+
+- **指定设备**：传入 `deviceIds` 会在一条连接上订阅清单中各设备的精确遥测 Topic。列表在启动时读取。
+- **通配订阅**：省略 `deviceIds` 会订阅 `vdm/+/telemetry`，账号需要该订阅权限。每条报文都会调用 `ResolveFormat`；新增设备可通过线程安全的配置表提供其格式。
+- **位移结果**：`DeviceId` 来自 Topic，`SampleFrequencyHz` 是本批采样频率，缺失时为 `null`。`Targets` 保留各标靶的采样顺序，三轴单位均为 mm；缺失的轴返回空列表，实测零值保留。
+- **异常处理**：未知设备和无效位移报文通过 `onDecodeError` 报告，接收端继续处理后续消息。环境或设备状态等遥测不会触发位移回调。业务回调自身抛出的异常会结束接收任务。
+
+如果服务已经订阅了 `vdm/+/telemetry`，在现有 MQTT 消息回调中直接解析即可：
+
+```csharp
+var batch = VdmDisplacement.Decode(topic, payload, ResolveFormat);
+if (batch != null)
+    await HandleDisplacementAsync(batch);
+```
+
+`payload` 为 `ReadOnlyMemory<byte>`。`HandleDisplacementAsync` 代表业务侧处理方法。直接调用解码器时，由调用方在单条消息边界处理格式错误；该入口不创建 MQTT 连接。
+
 ## 运行随库示例
 
 从源码运行需安装 .NET 10 SDK。在仓库根目录执行以下命令，首次构建会从 NuGet 还原依赖，并从仓库的 [Protobuf 协议](../proto/inteagle_vdm_mqtt_v1.proto) 生成 C# 消息类。
