@@ -91,7 +91,7 @@ echo 'schema_version: 1 displacement { targets { target_id: "T1" dx: 0.25 dy: -0
 
 ## 设置位移测量采样频率
 
-沿用接收示例的环境变量。账号需要发布 `vdm/{deviceId}/rpc/req` 和订阅 `vdm/{deviceId}/rpc/resp` 的权限。设备在线时，以下命令将采样频率设为 10 Hz，收到设备的成功回执后打印确认并退出。
+默认使用 Protobuf，省略 `VDM_PAYLOAD_FORMAT` 即可。沿用接收示例的连接参数。账号需要发布 `vdm/{deviceId}/rpc/req` 和订阅 `vdm/{deviceId}/rpc/resp` 的权限。设备在线时，以下命令将采样频率设为 10 Hz，收到设备的成功回执后打印确认并退出。
 
 ```powershell
 .\VdmReceiver.exe --set-sample-frequency 10

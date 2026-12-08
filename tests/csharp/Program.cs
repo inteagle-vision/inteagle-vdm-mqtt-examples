@@ -48,7 +48,8 @@ try
         start.Environment["MQTT_HOST"] = "127.0.0.1";
         start.Environment["MQTT_PORT"] = port.ToString();
         start.Environment["VDM_DEVICE_ID"] = "SMOKE";
-        start.Environment["VDM_PAYLOAD_FORMAT"] = format;
+        if (format == "protobuf") start.Environment.Remove("VDM_PAYLOAD_FORMAT");
+        else start.Environment["VDM_PAYLOAD_FORMAT"] = format;
         var settings = new ProcessStartInfo(start.FileName) { RedirectStandardOutput = true, UseShellExecute = false };
         foreach (var arg in start.ArgumentList) settings.ArgumentList.Add(arg);
         foreach (var (key, value) in start.Environment) settings.Environment[key] = value;
