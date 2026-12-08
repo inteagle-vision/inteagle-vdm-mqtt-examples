@@ -9,6 +9,17 @@ namespace Inteagle.Vdm.Mqtt;
 public sealed record VdmConnection(string Host, string DeviceId, int Port = 1883,
     VdmPayloadFormat Format = VdmPayloadFormat.Protobuf, string? Username = null, string? Password = null)
 {
+    internal MqttClientOptions BuildOptions()
+    {
+        if (string.IsNullOrWhiteSpace(Host) || !VdmReceiver.ValidDevice(DeviceId) ||
+            Port is < 1 or > 65535 || !Enum.IsDefined(Format))
+            throw new ArgumentException("请检查 MQTT_HOST、VDM_DEVICE_ID、MQTT_PORT 和 VDM_PAYLOAD_FORMAT。");
+        var options = new MqttClientOptionsBuilder().WithTcpServer(Host, Port);
+        if (!string.IsNullOrEmpty(Username))
+            options.WithCredentials(Username, Password);
+        return options.Build();
+    }
+
     public override string ToString() => $"{Host}:{Port}/vdm/{DeviceId} ({Format})";
 }
 
@@ -25,9 +36,7 @@ public static class VdmReceiver
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(onReport);
-        if (string.IsNullOrWhiteSpace(connection.Host) || !ValidDevice(connection.DeviceId) ||
-            connection.Port is < 1 or > 65535 || !Enum.IsDefined(connection.Format))
-            throw new ArgumentException("请检查 MQTT_HOST、VDM_DEVICE_ID、MQTT_PORT 和 VDM_PAYLOAD_FORMAT。", nameof(connection));
+        var options = connection.BuildOptions();
         var selected = (suffixes ?? ["telemetry"]).Distinct().ToArray();
         if (selected.Length == 0 || selected.Any(s => !ValidSuffix(s)))
             throw new ArgumentException("可订阅的 Topic 后缀为 telemetry、attributes、event、3A。", nameof(suffixes));
@@ -35,9 +44,6 @@ public static class VdmReceiver
 
         var factory = new MqttFactory();
         using var client = factory.CreateMqttClient();
-        var options = new MqttClientOptionsBuilder().WithTcpServer(connection.Host, connection.Port);
-        if (!string.IsNullOrEmpty(connection.Username))
-            options.WithCredentials(connection.Username, connection.Password);
         var subscriptions = factory.CreateSubscribeOptionsBuilder();
         foreach (var topic in topics)
             subscriptions.WithTopicFilter(f => f.WithTopic(topic).WithQualityOfServiceLevel(MqttQualityOfServiceLevel.AtLeastOnce));
@@ -69,7 +75,7 @@ public static class VdmReceiver
 
         try
         {
-            await client.ConnectAsync(options.Build(), cancellationToken).ConfigureAwait(false);
+            await client.ConnectAsync(options, cancellationToken).ConfigureAwait(false);
             var result = await client.SubscribeAsync(subscriptions.Build(), cancellationToken).ConfigureAwait(false);
             foreach (var item in result.Items)
                 if ((int)item.ResultCode >= 128)

@@ -18,6 +18,15 @@ using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 try
 {
+    if (args.FirstOrDefault() == "--set-sample-frequency")
+    {
+        if (args.Length != 2 || !int.TryParse(args[1], out var hz))
+            throw new ArgumentException("用法：--set-sample-frequency <1..60>");
+        await VdmSettings.SetSampleFrequencyAsync(connection, hz, stop.Token);
+        Console.WriteLine($"OK 设备已确认测量采样频率设置为 {hz} Hz");
+        return 0;
+    }
+
     await VdmReceiver.RunAsync(connection, PrintReport, stop.Token, args.Length == 0 ? null : args,
         onDecodeError: (topic, error) => Console.Error.WriteLine($"DECODE_ERROR {topic} {error.Message}"),
         onReady: topics => Console.WriteLine($"READY {string.Join(", ", topics)}"));

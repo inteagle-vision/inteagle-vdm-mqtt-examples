@@ -1,6 +1,8 @@
 # C# 接收 VDM 设备上报
 
-安装 .NET 10 SDK，在仓库根目录运行以下命令。接收端与设备连接同一个 MQTT Broker，账号需要所选 Topic 的订阅权限。首次构建会从 NuGet 还原依赖，并从仓库的 [Protobuf 协议](../proto/inteagle_vdm_mqtt_v1.proto) 生成 C# 消息类。
+Windows x64 用户可直接下载 [Inteagle.Vdm.Mqtt.Cli.exe](prebuilt/win-x64/Inteagle.Vdm.Mqtt.Cli.exe?raw=true)，文件内置 .NET 运行时。在 PowerShell 中进入下载目录，设置下面的连接参数后运行 `.\Inteagle.Vdm.Mqtt.Cli.exe` 即可在控制台查看位移。要设置测量采样频率，运行 `.\Inteagle.Vdm.Mqtt.Cli.exe --set-sample-frequency 10`。两种用法均默认使用 Protobuf。
+
+从源码构建需安装 .NET 10 SDK，在仓库根目录运行以下命令。接收端与设备连接同一个 MQTT Broker，账号需要所选 Topic 的订阅权限。首次构建会从 NuGet 还原依赖，并从仓库的 [Protobuf 协议](../proto/inteagle_vdm_mqtt_v1.proto) 生成 C# 消息类。
 
 ## 在自己的项目中使用类库
 
@@ -88,3 +90,13 @@ echo 'schema_version: 1 displacement { targets { target_id: "T1" dx: 0.25 dy: -0
   protoc -I proto --encode=inteagle.vdm.mqtt.v1.Telemetry inteagle_vdm_mqtt_v1.proto |
   mosquitto_pub -h 127.0.0.1 -p 1883 -t vdm/DEMO001/telemetry -s
 ```
+
+## 设置位移测量采样频率
+
+默认使用 Protobuf，省略 `VDM_PAYLOAD_FORMAT` 即可。沿用接收示例的连接参数。账号需要发布 `vdm/{deviceId}/rpc/req` 和订阅 `vdm/{deviceId}/rpc/resp` 的权限。设备在线时，以下命令将采样频率设为 10 Hz，收到设备的成功回执后打印确认并退出。
+
+```powershell
+.\Inteagle.Vdm.Mqtt.Cli.exe --set-sample-frequency 10
+```
+
+从源码运行可用 `dotnet run --project csharp -- --set-sample-frequency 10`。类库入口为 `await VdmSettings.SetSampleFrequencyAsync(connection, 10, cancellationToken);`。有效范围为整数 1–60 Hz。参数控制每秒采样数，每包 MQTT 位移报文可以包含多个样本。未指定设置命令时，程序仅订阅上报。
