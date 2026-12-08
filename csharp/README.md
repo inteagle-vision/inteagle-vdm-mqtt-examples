@@ -1,8 +1,33 @@
 # C# 接收 VDM 设备上报
 
-Windows x64 用户可直接下载 [Inteagle.Vdm.Mqtt.Cli.exe](prebuilt/win-x64/Inteagle.Vdm.Mqtt.Cli.exe?raw=true)，文件内置 .NET 运行时。在 PowerShell 中进入下载目录，设置下面的连接参数后运行 `.\Inteagle.Vdm.Mqtt.Cli.exe` 即可在控制台查看位移。要设置测量采样频率，运行 `.\Inteagle.Vdm.Mqtt.Cli.exe --set-sample-frequency 10`。两种用法均默认使用 Protobuf。
+## Windows 快速开始：下载 EXE 并接收位移
 
-从源码构建需安装 .NET 10 SDK，在仓库根目录运行以下命令。接收端与设备连接同一个 MQTT Broker，账号需要所选 Topic 的订阅权限。首次构建会从 NuGet 还原依赖，并从仓库的 [Protobuf 协议](../proto/inteagle_vdm_mqtt_v1.proto) 生成 C# 消息类。
+1. 下载 [Inteagle.Vdm.Mqtt.Cli.exe](prebuilt/win-x64/Inteagle.Vdm.Mqtt.Cli.exe?raw=true)，保存到 Windows x64 电脑。EXE 已内置 .NET 运行时。
+2. 在文件资源管理器打开 EXE 所在文件夹，在地址栏输入 `powershell` 并回车。新窗口的当前目录就是 EXE 所在目录。
+3. 在下面的命令中填入**设备连接的 MQTT Broker** 地址、端口和**实际设备 ID**。如果 Broker 允许匿名连接，可省略用户名和密码两行。在同一个 PowerShell 窗口执行整段命令。
+
+```powershell
+$env:MQTT_HOST = "YOUR_BROKER_HOST"
+$env:MQTT_PORT = "1883"
+$env:MQTT_USERNAME = "YOUR_USERNAME"
+$env:MQTT_PASSWORD = "YOUR_PASSWORD"
+$env:VDM_DEVICE_ID = "YOUR_DEVICE_ID"
+
+.\Inteagle.Vdm.Mqtt.Cli.exe
+```
+
+默认格式是 Protobuf。设备配置为 JSON 时，先执行 `$env:VDM_PAYLOAD_FORMAT = "json"` 再启动 EXE。接收账号需要所选设备遥测 Topic 的订阅权限。
+
+**如何判断接收成功**　以设备 `DEMO001` 为例，第一行 `READY` 表示订阅成功。设备开始测量并上报后，控制台才会出现第二行这样的数据：
+
+```text
+READY vdm/DEMO001/telemetry
+vdm/DEMO001/telemetry { "schemaVersion": 1, "displacement": { "targets": [ { "targetId": "T1", "dx": [ 0.25 ], "dy": [ -0.5 ] } ] } }
+```
+
+这里标靶 `T1` 的 X、Y 位移分别为 0.25 mm 和 −0.5 mm。若一直只看到 `READY`，可核对设备 ID、Broker 地址，以及设备是否已开启测量。按 `Ctrl+C` 停止接收。
+
+**调整采样频率（可选）**　在同一窗口停止接收后，执行 `.\Inteagle.Vdm.Mqtt.Cli.exe --set-sample-frequency 10` 可设为每秒采样 10 次。看到 `OK` 表示设备已确认。再次运行 `.\Inteagle.Vdm.Mqtt.Cli.exe` 即可继续看位移。[频率范围与 RPC 权限](#设置位移测量采样频率)
 
 ## 在自己的项目中使用类库
 
@@ -41,6 +66,8 @@ catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
 要通过内部 NuGet 源分发，在仓库根目录执行 `dotnet pack csharp/sdk -c Release -o ./packages`。生成的包包含协议消息类；使用方安装包后即可引用上面的命名空间。
 
 ## 运行随库示例
+
+从源码运行需安装 .NET 10 SDK。在仓库根目录执行以下命令，首次构建会从 NuGet 还原依赖，并从仓库的 [Protobuf 协议](../proto/inteagle_vdm_mqtt_v1.proto) 生成 C# 消息类。
 
 **Linux / macOS**
 
