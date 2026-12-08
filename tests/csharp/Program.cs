@@ -18,6 +18,8 @@ using var broker = factory.CreateMqttServer(options);
 await broker.StartAsync();
 try
 {
+    await MultiDeviceSmoke.RunAsync(broker, port, wildcard: false);
+    await MultiDeviceSmoke.RunAsync(broker, port, wildcard: true);
     var requestedHz = 10;
     broker.InterceptingPublishAsync += async e =>
     {
