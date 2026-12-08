@@ -42,5 +42,5 @@ go/generated/
 vdm-example-local.properties
 
 # .NET intermediate build files
-/csharp/obj/
-/tests/csharp/obj/
+/csharp/**/obj/
+/tests/csharp/**/obj/

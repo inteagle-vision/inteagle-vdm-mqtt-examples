@@ -2,6 +2,44 @@
 
 安装 .NET 10 SDK，在仓库根目录运行以下命令。接收端与设备连接同一个 MQTT Broker，账号需要所选 Topic 的订阅权限。首次构建会从 NuGet 还原依赖，并从仓库的 [Protobuf 协议](../proto/inteagle_vdm_mqtt_v1.proto) 生成 C# 消息类。
 
+## 在自己的项目中使用类库
+
+[Inteagle.Vdm.Mqtt](sdk/Inteagle.Vdm.Mqtt.csproj) 是独立的 .NET 10 类库。[控制台示例](Program.cs) 通过项目引用调用同一套公开 API。要在自己的项目中使用，可从仓库根目录添加引用（将业务项目路径替换为实际路径）。
+
+```bash
+dotnet add /path/to/MyApp.csproj reference csharp/sdk/Inteagle.Vdm.Mqtt.csproj
+```
+
+以下代码可作为控制台应用的 Program.cs。默认订阅指定设备的遥测，从 Protobuf 强类型对象中读取每个标靶的位移数组，单位为 mm。
+
+```csharp
+using Inteagle.Vdm.Mqtt;
+using Inteagle.Vdm.Mqtt.V1;
+
+var connection = new VdmConnection("127.0.0.1", "DEMO001");
+using var stop = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
+try
+{
+    await VdmReceiver.RunAsync(connection, report =>
+    {
+        if (report is VdmReport.Protobuf { Value: Telemetry { Displacement: { } batch } })
+        {
+            foreach (var target in batch.Targets)
+                Console.WriteLine($"{target.TargetId} dx=[{string.Join(", ", target.Dx)}] dy=[{string.Join(", ", target.Dy)}] dz=[{string.Join(", ", target.Dz)}]");
+        }
+        return Task.CompletedTask;
+    }, stop.Token);
+}
+catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+```
+
+设备使用 JSON 时，将连接参数设为 `Format: VdmPayloadFormat.Json`，在回调中匹配 `VdmReport.Json`，其 `Value` 为 `JsonElement`。通过 `suffixes` 参数可选订阅 `telemetry`、`attributes`、`event`、`3A`。业务系统已有 MQTT 客户端时，可直接调用 `VdmReport.Decode(topic, payload, format)` 解析收到的消息。
+
+要通过内部 NuGet 源分发，在仓库根目录执行 `dotnet pack csharp/sdk -c Release -o ./packages`。生成的包包含协议消息类；使用方安装包后即可引用上面的命名空间。
+
+## 运行随库示例
+
 **Linux / macOS**
 
 ```bash

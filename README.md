@@ -9,7 +9,7 @@ VDM 设备 MQTT 接入示例与 SDK。**默认推荐 Protobuf**（JSON 仅作兼
 | 语言 | 入口 | 说明 |
 | --- | --- | --- |
 | **C** | [c/README.md](c/README.md) | 上位机搭配 NanoMQ 收 Protobuf 位移，便于二次开发转发/业务处理 |
-| **C# / .NET** | [csharp/README.md](csharp/README.md) | 订阅并解析位移、属性、事件和告警（Protobuf / JSON） |
+| **C# / .NET** | [csharp/README.md](csharp/README.md) | 独立 .NET 类库与控制台示例，支持 Protobuf / JSON 位移、属性、事件和告警 |
 | **Java** | [java/README.md](java/README.md) | 独立 SDK 与示例（JDK 17 / 21） |
 | **Python** | [python/README.md](python/README.md) | 位移接收、属性查询、告警与抓拍 |
 | **Go** | [go/README.md](go/README.md) | 位移接收、属性查询、告警与抓拍 |
