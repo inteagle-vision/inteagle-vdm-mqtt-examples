@@ -40,3 +40,6 @@ go/generated/
 
 # IDEA / command-line example private connection configuration
 vdm-example-local.properties
+
+# .NET intermediate build files
+/csharp/obj/
