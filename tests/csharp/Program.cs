@@ -20,8 +20,8 @@ try
 {
     foreach (var format in new[] { "protobuf", "json" })
     {
-        var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, UseShellExecute = false };
-        start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "VdmReceiver.dll"));
+        var start = new ProcessStartInfo(args.Length == 1 ? args[0] : "dotnet") { RedirectStandardOutput = true, UseShellExecute = false };
+        if (args.Length == 0) start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "VdmReceiver.dll"));
         start.Environment["MQTT_HOST"] = "127.0.0.1";
         start.Environment["MQTT_PORT"] = port.ToString();
         start.Environment["VDM_DEVICE_ID"] = "SMOKE";
